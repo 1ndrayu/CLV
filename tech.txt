@@ -1,0 +1,236 @@
+CUSTOMER LIFETIME VALUE (CLV) PREDICTION MVP - TECHNICAL BRIEF
+================================================================
+
+PROJECT OVERVIEW
+================
+This MVP implements a machine learning system for predicting Customer Lifetime Value (CLV) using two distinct approaches: a traditional RFM-based neural network and a Transformer-based sequence model. The system processes retail transaction data to forecast future customer spending patterns.
+
+TECHNICAL ARCHITECTURE
+======================
+
+1. DATA PIPELINE & PREPROCESSING
+---------------------------------
+
+1.1 Data Source & Initial Processing (preprocessing.py)
+- Primary dataset: OnlineRetail.xlsx (UCI Machine Learning Repository)
+- Data cleaning operations:
+  * Removal of rows with missing CustomerID
+  * Conversion of CustomerID to integer type
+  * Filtering for positive Quantity values (removing returns/cancellations)
+  * Conversion of InvoiceDate to datetime objects
+  * Calculation of TotalPrice (Quantity × UnitPrice)
+
+1.2 RFM Feature Engineering (rfm.py)
+- Temporal split strategy: Training data ≤ 2011-10-31, Prediction data > 2011-10-31
+- RFM (Recency, Frequency, Monetary) calculation:
+  * Recency: Days since last purchase relative to snapshot date
+  * Frequency: Number of unique invoices per customer
+  * Monetary: Total spend per customer
+- CLV target calculation: Sum of TotalPrice for prediction period
+- Dataset merging: RFM features + CLV targets with left join and zero-filling
+
+2. MODEL ARCHITECTURES
+======================
+
+2.1 Traditional Neural Network Model (train.py)
+- Architecture: Feedforward Neural Network (MLP)
+- Input layer: 3 features (Recency, Frequency, Monetary)
+- Hidden layers: 64 → 32 neurons with ReLU activation
+- Output layer: Single neuron for regression (CLV prediction)
+- Training parameters:
+  * Optimizer: Adam
+  * Loss function: Mean Squared Error (MSE)
+  * Metrics: Mean Absolute Error (MAE)
+  * Epochs: 50
+  * Batch size: 32
+  * Validation split: 10%
+
+2.2 Transformer Model (transformer_train.py)
+- Architecture: Multi-head attention-based sequence model
+- Input: Sequential transaction data (max 20 transactions)
+- Features per transaction: [TotalPrice, Quantity, DayOfWeek, Month, time_since_last_purchase]
+- Model components:
+  * PositionalEmbedding layer for sequence encoding
+  * MultiHeadAttention with 4 heads, 64-dimensional keys
+  * Feed-forward networks with ReLU activation
+  * Layer normalization for training stability
+  * Global average pooling for sequence aggregation
+- Hyperparameters:
+  * Embedding dimension: 64
+  * Number of transformer blocks: 2
+  * Dropout rate: 0.1
+  * Feed-forward dimension: 64
+
+3. DATA PREPARATION WORKFLOWS
+=============================
+
+3.1 Traditional RFM Workflow
+- Data scaling: StandardScaler applied to RFM features
+- Train-test split: 80-20 with random_state=42
+- Feature engineering: Direct RFM calculation from transaction aggregates
+
+3.2 Transformer Sequence Workflow (transformer_prep.py)
+- Sequence creation: Last 20 transactions per customer
+- Feature extraction per transaction:
+  * TotalPrice: Transaction value
+  * Quantity: Items purchased
+  * DayOfWeek: Day of week (0-6)
+  * Month: Month of year (1-12)
+  * time_since_last_purchase: Days since previous transaction
+- Sequence padding: Pre-padding to MAX_SEQUENCE_LENGTH=20
+- Data normalization: StandardScaler applied to flattened sequences
+
+4. DEPLOYMENT APPLICATIONS
+==========================
+
+4.1 Traditional RFM App (app.py)
+- Framework: Streamlit web application
+- Input interface: Manual RFM value entry
+- Visualization components:
+  * CLV distribution histogram with prediction highlighting
+  * RFM vs CLV scatter plots with user input positioning
+  * Actual vs Predicted CLV performance visualization
+- Model loading: Cached resource loading for performance
+- Prediction workflow:
+  * Input validation and scaling
+  * Model inference
+  * Result formatting and display
+
+4.2 Transformer App (trns_app.py)
+- Framework: Streamlit web application
+- Input interface: Sequential transaction entry (up to 20 transactions)
+- Custom model architecture: In-app model definition matching training
+- Visualization components:
+  * CLV distribution analysis
+  * Feature correlation plots (Monetary, Frequency, DayOfWeek, Month)
+  * Model performance evaluation
+- Sequence processing:
+  * Dynamic sequence padding
+  * Feature scaling and normalization
+  * Transformer model inference
+
+5. MODEL PERSISTENCE & SERIALIZATION
+====================================
+
+5.1 Traditional Model Files
+- clv_prediction_model.h5: Keras model architecture and weights
+- clv_scaler.pkl: StandardScaler fitted on training data
+- clv_dataset_for_app.csv: Processed dataset for visualizations
+- X_test_for_app.pkl: Scaled test features
+- y_test_for_app.pkl: Actual test targets
+- y_pred_for_app.pkl: Model predictions on test set
+
+5.2 Transformer Model Files
+- clv_transformer.weights.h5: Model weights only (architecture defined in app)
+- clv_transformer_scaler.pkl: Sequence scaler
+- X_scaled_transformer.npy: Preprocessed sequence data
+- y_transformer.npy: CLV targets
+- X_test_transformer.npy: Test sequences
+- y_test_transformer.npy: Test targets
+- customer_ids_transformer.pkl: Customer ID mapping
+
+6. TESTING & EVALUATION
+========================
+
+6.1 Model Testing (test.py)
+- Prediction function implementation
+- Hypothetical customer testing scenarios
+- Model loading and inference validation
+- Error handling and validation
+
+6.2 Performance Metrics
+- Mean Squared Error (MSE): Primary loss function
+- Mean Absolute Error (MAE): Interpretable accuracy metric
+- Visualization-based evaluation: Actual vs Predicted plots
+
+7. TECHNICAL DEPENDENCIES
+=========================
+
+7.1 Core Libraries
+- pandas: Data manipulation and analysis
+- numpy: Numerical computing
+- tensorflow: Deep learning framework
+- scikit-learn: Machine learning utilities
+- streamlit: Web application framework
+- matplotlib/seaborn: Data visualization
+- joblib: Model serialization
+
+7.2 Data Processing
+- StandardScaler: Feature normalization
+- train_test_split: Data partitioning
+- pad_sequences: Sequence padding for transformers
+
+8. WORKFLOW INTEGRATION
+=======================
+
+8.1 Development Workflow
+1. Data preprocessing (preprocessing.py)
+2. RFM feature engineering (rfm.py)
+3. Model training (train.py / transformer_train.py)
+4. Model testing (test.py)
+5. Application deployment (app.py / trns_app.py)
+
+8.2 Production Considerations
+- Model versioning and artifact management
+- Input validation and error handling
+- Performance optimization through caching
+- Scalable deployment architecture
+
+9. KEY TECHNICAL INNOVATIONS
+============================
+
+9.1 Dual Model Approach
+- Traditional RFM-based neural network for static customer profiling
+- Transformer-based sequence model for temporal pattern recognition
+- Comparative analysis capabilities between approaches
+
+9.2 Advanced Feature Engineering
+- Temporal feature extraction (DayOfWeek, Month, time_since_last_purchase)
+- Sequence-based customer behavior modeling
+- Multi-dimensional customer representation
+
+9.3 Interactive Visualization
+- Real-time prediction highlighting
+- Comparative positioning within customer base
+- Model performance transparency
+
+10. TECHNICAL CONSTRAINTS & LIMITATIONS
+=======================================
+
+10.1 Data Constraints
+- Maximum sequence length: 20 transactions
+- Temporal split: Fixed cutoff date (2011-10-31)
+- Customer filtering: Minimum 2 transactions required
+
+10.2 Model Constraints
+- Transformer model requires custom architecture definition in app
+- Fixed hyperparameters across training and inference
+- Memory requirements for sequence processing
+
+10.3 Deployment Constraints
+- Streamlit-based web interface
+- Local file system dependency for model artifacts
+- Single-user application architecture
+
+11. FUTURE ENHANCEMENT OPPORTUNITIES
+====================================
+
+11.1 Model Improvements
+- Hyperparameter optimization
+- Ensemble methods combining both approaches
+- Advanced attention mechanisms
+- Real-time model updating
+
+11.2 System Enhancements
+- Database integration for persistent storage
+- API-based deployment architecture
+- Multi-user support and authentication
+- Real-time data streaming capabilities
+
+11.3 Feature Engineering
+- Additional customer segmentation features
+- Product category analysis
+- Seasonal pattern recognition
+- Customer churn prediction integration
+
+This technical brief provides a comprehensive overview of the CLV prediction MVP's architecture, implementation details, and technical considerations for both current functionality and future development opportunities. 
