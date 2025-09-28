@@ -1,0 +1,8 @@
+[theme]
+# 70-20-10 Palette
+# 70% Primary (off-black background) / 20% Accent (off-blue) / 10% Highlight (off-red handled via custom CSS)
+primaryColor = "#4ea3f1"            # Accent (20%)
+backgroundColor = "#0c1220"         # Primary (70%)
+secondaryBackgroundColor = "#101827" # Primary surface
+textColor = "#e6ebf1"               # Slightly-off white
+font = "sans serif"
